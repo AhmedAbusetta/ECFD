@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRK-L20",
+  "label": "LEGIT",
+  "description": "A trainer from a security-awareness company gives advice",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أهلاً، معاكي هبة من شركة التدريب، بنأكد معاد ورشة التوعية الأمنية يوم الخميس"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "هنتكلم عن إن محدش يدي الباسورد أو الكود لأي حد في التليفون"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام، المعاد مناسب"
+    }
+  ]
+}

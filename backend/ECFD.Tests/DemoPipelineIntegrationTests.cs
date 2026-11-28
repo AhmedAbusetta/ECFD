@@ -17,7 +17,21 @@ namespace ECFD.Tests;
 /// Runs the demo attack script through the real ASP.NET pipeline and listens on the
 /// dashboard hub exactly like the frontend does.
 /// </summary>
-public class DemoPipelineIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>
+/// The backend in its explicit demo mode (in-process stubs), writing its call history to a temp file so test runs
+/// never land in the real call-logs. Environment variables, because Program reads its options before Build().
+/// </summary>
+public class DemoApiFactory : WebApplicationFactory<Program>
+{
+    public DemoApiFactory()
+    {
+        Environment.SetEnvironmentVariable("MlServices__UseMocks", "true");
+        Environment.SetEnvironmentVariable("CallLog__Path",
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ecfd-test-calls-" + Guid.NewGuid().ToString("N") + ".jsonl"));
+    }
+}
+
+public class DemoPipelineIntegrationTests : IClassFixture<DemoApiFactory>
 {
     private static readonly string[] EventNames =
     {
@@ -25,9 +39,9 @@ public class DemoPipelineIntegrationTests : IClassFixture<WebApplicationFactory<
         "risk.updated", "alert.raised", "call.ended"
     };
 
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly DemoApiFactory _factory;
 
-    public DemoPipelineIntegrationTests(WebApplicationFactory<Program> factory)
+    public DemoPipelineIntegrationTests(DemoApiFactory factory)
     {
         _factory = factory;
     }

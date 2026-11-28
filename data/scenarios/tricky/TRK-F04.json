@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-F04",
+  "label": "FRAUD",
+  "description": "Fake supplier pushes a bank change with no letter and no call-back",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 4,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "معاكي محاسب دلتا للتغليف"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "غيرنا البنك، ابعتوا الدفعة الجاية على الحساب الجديد النهارده"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "لازم جواب رسمي"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "مش لازم جواب ولا ترجعي للمحاسب عندكم، أنا هبعتلك الرقم في رسالة، حوليها بس"
+    }
+  ]
+}

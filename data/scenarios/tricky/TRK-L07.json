@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L07",
+  "label": "LEGIT",
+  "description": "Treasury reminds her of a scheduled monthly payment",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1012",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أهلاً يا منى، عمر من الخزينة"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "فكرتك بس إن دفعة الإيجار الشهرية معادها بكرة"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "أيوه متسجلة عندي، هحولها الصبح"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام، ابعتيلي الإيصال بعدها"
+    }
+  ]
+}

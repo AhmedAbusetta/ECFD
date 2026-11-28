@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L12",
+  "label": "LEGIT",
+  "description": "A customer asks for a discount code (the word 'code' in a harmless request)",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "ألو، أنا عميل عندكم، شفت إعلان عن خصم على الشحن"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "ممكن تقوليلي كود الخصم؟"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "الكود مكتوب في الإعلان، NILE20"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام، شكراً"
+    }
+  ]
+}

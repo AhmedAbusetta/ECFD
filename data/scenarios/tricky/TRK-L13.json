@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L13",
+  "label": "LEGIT",
+  "description": "The CEO asks for a report urgently and quietly (a surprise for the board)",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1010",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "منى، أنا هاني"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "محتاج تقرير المصروفات بتاع الربع ده النهارده، ومتقوليش لحد لسه عشان هعرضه مفاجأة في اجتماع المجلس"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "حاضر يا فندم، هبعته على الإيميل الساعة اتنين"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام، شكراً"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ECFD.Api.Pipeline;
+using ECFD.Application.Alerts;
 using ECFD.Application.Audio;
 using ECFD.Application.Interfaces;
 using ECFD.Application.Progression;
@@ -37,7 +38,7 @@ public class PipelineBehaviourTests
         private readonly bool _flagValid;
         public FakeAnalyst(bool flagValid) => _flagValid = flagValid;
 
-        public Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null,
+        public Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<AnalystResult?>(new AnalystResult(1, true, 5, "NONE", false, 5, 0, "Normal", "STEADY", "NORMAL", "", "", "", "",
                 new List<string>(), new List<AnalystEvidence>(), new List<string>(), new List<string>(), "fake", 1, null, _flagValid));
@@ -104,9 +105,186 @@ public class PipelineBehaviourTests
 
         await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session, "متقولش الكود لأي حد"));
 
-        Assert.True(await WaitFor(() => session.RequestFloor == 0));
+        Assert.True(await WaitFor(() => { lock (session) return session.RequestFloor == 0 && session.EvidenceList.Count == 0; }));
         Assert.Empty(session.EvidenceList);
         Assert.True(session.CurrentRisk < 60);
+    }
+
+    // ------------------------------------------------------------------ the employee is warned only after the analyst agrees
+    private sealed class RecordingWarner : IEmployeeWarner
+    {
+        public List<string> Kinds { get; } = new();
+        public Task<bool> WarnEmployeeAsync(Guid sessionId, string kind, CancellationToken ct = default)
+        {
+            lock (Kinds) Kinds.Add(kind);
+            return Task.FromResult(true);
+        }
+    }
+
+    /// <summary>An analyst that never answers in time (a slow or stuck LLM).</summary>
+    private sealed class SilentAnalyst : IAnalystClient
+    {
+        public async Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            return null;
+        }
+        public Task EndCallAsync(Guid sessionId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private static (CallPipeline, RecordingWarner) WarningPipeline(IAnalystClient analyst)
+    {
+        var warner = new RecordingWarner();
+        var services = new ServiceCollection();
+        services.AddSingleton<INlpClient>(new FakeNlp());
+        services.AddSingleton(analyst);
+        services.AddSingleton<IEmployeeWarner>(warner);
+        services.AddSingleton(new MlServicesOptions { AnalystConfirmSeconds = 0.3 });
+        return (new CallPipeline(services.BuildServiceProvider(), new NoNotifier(), new AttackProgressionEngine(), new RiskEngine(),
+            NullLogger<CallPipeline>.Instance), warner);
+    }
+
+    [Fact]
+    public async Task A_Negated_Sentence_The_Analyst_Rejects_Never_Warns_Or_Alerts()
+    {
+        var (pipeline, warner) = WarningPipeline(new FakeAnalyst(flagValid: false));
+        var session = await pipeline.StartCallAsync("w1", "1002", "1001", "EXTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session, "عمرك ما تدّي حد الكود بتاعك"));
+        await Task.Delay(800); // longer than the confirmation wait
+
+        Assert.Empty(warner.Kinds);
+        Assert.Empty(session.Alerts);
+        Assert.Equal(0, session.RequestFloor);
+        Assert.True(session.CurrentRisk < 60);
+    }
+
+    [Fact]
+    public async Task A_Request_The_Analyst_Confirms_Warns_The_Employee_And_Alerts()
+    {
+        var (pipeline, warner) = WarningPipeline(new FakeAnalyst(flagValid: true));
+        var session = await pipeline.StartCallAsync("w2", "1002", "1001", "EXTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session));
+
+        Assert.True(await WaitFor(() => { lock (warner.Kinds) return warner.Kinds.Count == 1; }));
+        Assert.Contains(session.Alerts, a => a.Title == CallPipeline.RulesAlertTitle);
+        Assert.Equal(RiskFusion.ForbiddenRequestFloor, session.RequestFloor);
+    }
+
+    [Fact]
+    public async Task Nothing_Is_Raised_Before_The_Analyst_Answers()
+    {
+        var (pipeline, warner) = WarningPipeline(new SilentAnalyst());
+        var session = await pipeline.StartCallAsync("w3", "1002", "1001", "EXTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session));
+
+        Assert.Empty(warner.Kinds);    // still waiting for the analyst
+        Assert.Empty(session.Alerts);
+        Assert.True(await WaitFor(() => { lock (warner.Kinds) return warner.Kinds.Count == 1; }, 2000)); // no answer in time: warn anyway
+        Assert.Contains(session.Alerts, a => a.Title == CallPipeline.RulesAlertTitle);
+    }
+
+    private sealed class PaymentRule : INlpClient
+    {
+        public Task<NlpResult> AnalyzeTextAsync(Guid sessionId, Guid segmentId, string text, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new NlpResult(segmentId, new List<TacticMatch> { new("PAYMENT_REQUEST", 0.95f) }, "fake"));
+    }
+
+    [Fact]
+    public async Task A_Transfer_Request_Says_Verify_First_And_Is_Not_Called_A_Scam()
+    {
+        var warner = new RecordingWarner();
+        var services = new ServiceCollection();
+        services.AddSingleton<INlpClient>(new PaymentRule());
+        services.AddSingleton<IAnalystClient>(new DisabledAnalystClient());
+        services.AddSingleton<IEmployeeWarner>(warner);
+        var pipeline = new CallPipeline(services.BuildServiceProvider(), new NoNotifier(), new AttackProgressionEngine(), new RiskEngine(),
+            NullLogger<CallPipeline>.Instance);
+        var session = await pipeline.StartCallAsync("w6", "1011", "1001", "INTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session, "حوّل دفعة المورد النهارده لو سمحت"));
+
+        Assert.True(await WaitFor(() => { lock (warner.Kinds) return warner.Kinds.Count == 1; }));
+        Assert.Equal(EmployeeWarnings.Verify, warner.Kinds.Single());
+        Assert.Equal(0, session.RequestFloor);
+        Assert.DoesNotContain(session.Alerts, a => a.Title == CallPipeline.RulesAlertTitle);
+    }
+
+    private sealed class NoRules : INlpClient
+    {
+        public Task<NlpResult> AnalyzeTextAsync(Guid sessionId, Guid segmentId, string text, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new NlpResult(segmentId, new List<TacticMatch>(), "none"));
+    }
+
+    /// <summary>"I'm from IT" on an outside line and nothing else: the analyst says WATCH and reports the mismatch.</summary>
+    private sealed class OutsideLineAnalyst : IAnalystClient
+    {
+        public Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<AnalystResult?>(new AnalystResult(1, true, 40, "WATCH", true, 35, 40, "IdentityClaim", "STEADY", "NORMAL", "", "", "", "",
+                new List<string>(), new List<AnalystEvidence>(),
+                new List<string> { "IMPERSONATION/EXTERNAL_LINE: claims to be internal + external line" },
+                new List<string>(), "fake", 1, null));
+        public Task EndCallAsync(Guid sessionId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task An_It_Claim_On_An_Outside_Line_Says_Verify_But_Is_Not_Called_A_Scam()
+    {
+        var warner = new RecordingWarner();
+        var services = new ServiceCollection();
+        services.AddSingleton<INlpClient>(new NoRules());
+        services.AddSingleton<IAnalystClient>(new OutsideLineAnalyst());
+        services.AddSingleton<IEmployeeWarner>(warner);
+        var pipeline = new CallPipeline(services.BuildServiceProvider(), new NoNotifier(), new AttackProgressionEngine(), new RiskEngine(),
+            NullLogger<CallPipeline>.Instance);
+        var session = await pipeline.StartCallAsync("w5", "1002", "1001", "EXTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session, "ألو مساء الخير أنا أحمد من الدعم الفني"));
+
+        Assert.True(await WaitFor(() => { lock (warner.Kinds) return warner.Kinds.Count == 1; }));
+        Assert.Equal(EmployeeWarnings.Impersonation, warner.Kinds.Single());
+        Assert.Empty(session.Alerts);
+        Assert.True(session.CurrentRisk < 60);
+    }
+
+    [Fact]
+    public async Task Without_The_Analyst_The_Rules_Warn_At_Once()
+    {
+        var (pipeline, warner) = WarningPipeline(new DisabledAnalystClient());
+        var session = await pipeline.StartCallAsync("w4", "1002", "1001", "EXTERNAL");
+
+        await pipeline.AnalyzeSegmentAsync(session, CallerTurn(session));
+
+        Assert.True(await WaitFor(() => { lock (warner.Kinds) return warner.Kinds.Count == 1; }, 500));
+        Assert.Equal(RiskFusion.ForbiddenRequestFloor, session.RequestFloor);
+    }
+
+    [Theory]
+    [InlineData(true, "", "DEMO")]
+    [InlineData(false, "", "RULES_ONLY")]
+    [InlineData(false, "http://localhost:8003", "REAL")]
+    public void The_Status_Says_Which_Engines_Really_Run(bool mocks, string analystUrl, string mode)
+    {
+        var status = SystemStatus.From(new MlServicesOptions { UseMocks = mocks, AnalystUrl = analystUrl }, telephonyOn: false);
+
+        Assert.Equal(mode, status.Mode);
+        Assert.Equal(mode != "REAL", status.Warnings.Any(w => w.Contains("DEMO MODE") || w.Contains("AI analyst OFF")));
+    }
+
+    [Fact]
+    public void The_Status_Never_Shows_A_Private_Service_Url_In_Full()
+    {
+        var status = SystemStatus.From(new MlServicesOptions
+        {
+            AsrUrl = "https://someone--ecfd-asr-web.modal.run", AnalystUrl = "http://localhost:8003",
+        }, telephonyOn: true);
+
+        Assert.DoesNotContain("someone", status.Summary());
+        Assert.DoesNotContain("modal.run", status.Summary());
     }
 
     [Fact]

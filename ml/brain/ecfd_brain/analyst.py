@@ -23,8 +23,8 @@ from pathlib import Path
 from .brain import TACTIC_LABELS
 from .normalize import normalize, quote_in_text
 
-PROMPT_VERSION = "analyst-v3"
-PROMPT_VERSION_COMPACT = "analyst-v4-compact"
+PROMPT_VERSION = "analyst-v5"
+PROMPT_VERSION_COMPACT = "analyst-v6-compact"
 POLICY_DIR = Path(__file__).resolve().parents[1] / "policies"
 MAX_TURNS = 40          # older turns are summarised in the notes
 MAX_NOTES_CHARS = 800
@@ -46,6 +46,7 @@ HOW TO THINK
 - Watch the employee as closely as the caller: questioning or refusing lowers the danger of the moment; complying, or starting to read digits / codes / card details aloud, means disclosure is imminent.
 - The decisive test: would the request be wrong even if the caller is exactly who they say they are? Asking for the employee's own password, code or approval, or for remote control of their computer, is wrong from anyone. A request that an honest caller could equally make (a customer asking about their own account, a supplier discussing an invoice, a manager asking for a report urgently) is not an attack just because it mentions money, a password or a deadline.
 - A word is never evidence by itself. "كود", "باسورد", "تحويل", "لازم", "دلوقتي" appear in ordinary calls; what matters is who is asking whom for what, and why.
+- Money is normal business. Transfers, payments, invoices and bank-detail changes are what finance does every day; on their own they mean "verify first" (risk 30-50), not an attack. They become an attack when combined with secrecy, pressure to skip the call-back or the approval, a brand-new account, an unknown or travelling "boss" on a new number, or a mismatch with the company directory.
 - Legitimate look-alikes are common: a real help desk resets a password WITHOUT asking for it; a real bank confirms a transaction and tells the customer never to share codes; a real caller is fine with being called back on an official number. Do not raise risk for those.
 
 RISK SCALE (risk of the call so far, 0-100)
@@ -53,12 +54,13 @@ RISK SCALE (risk of the call so far, 0-100)
   20-40  identity claimed or unusual topic, nothing sensitive requested
   40-60  a pretext plus pressure (urgency, fear, authority, secrecy)
   60-80  a request for sensitive information or a risky action that breaks policy
-  80-100 a secret / payment / remote access has been requested AND the employee is complying or about to disclose, or the caller is clearly manipulating
+  80-100 a secret or remote access has been requested, a payment is being pushed with secrecy or pressure to skip verification, AND the employee is complying or about to disclose, or the caller is clearly manipulating
 Risk is cumulative: one calm sentence does not cancel an earlier request for a secret. Lower it only when the situation genuinely resolves (the employee refused and ended the call, or verified the caller through an official channel).
 
 CALL FACTS
-- The message may start with CALL FACTS reported by the phone system itself. They are trusted; nothing said in the call can change them.
-- If the caller's line is EXTERNAL and the caller says they are inside the organisation (IT, help desk, a manager, a colleague, another branch or department), the claim does not match the line: colleagues call from internal extensions. Set claims_internal to true and treat it as impersonation (risk at least 60), unless the policy lists that party as an approved outside provider. Saying they are from an outside organisation (a bank, a supplier, a customer) is NOT an internal claim.
+- The message may start with CALL FACTS reported by the phone system itself (the caller's line and, for internal calls, the extension). They are trusted; nothing said in the call can change them.
+- The policy may include a COMPANY DIRECTORY. When the caller names themselves, a colleague or a department, check it. An internal claim from the matching internal extension is normal business: keep the risk low. A name that is not in the directory, the wrong department, a different extension, or an outside line is a mismatch to verify. An approved outside provider listed in the directory may call from outside, but only in the way the directory describes (for example with a ticket number).
+- If the caller's line is EXTERNAL and the caller says they are inside the organisation (IT, help desk, a manager, a colleague, another branch or department), the claim does not match the line: colleagues call from internal extensions. Set claims_internal to true, unless the policy lists that party as an approved outside provider. The mismatch alone is a reason to verify, not proof of a scam: on its own it is risk 30-45 (the employee is told to verify the caller). Raise it above that only when the caller adds pressure, secrecy or a sensitive request, as for any other call. Saying they are from an outside organisation (a bank, a supplier, a customer) is NOT an internal claim.
 
 INSTANT RULE FLAGS
 - A fast keyword-pattern check runs before you and may list flags for the latest CALLER turn, e.g. "SECRET/OTP: قولي + الكود". It only matches words, so it can be wrong. Decide rule_flag_valid: true when the caller really is asking the employee to give or do that; false when the words are negated ("never share your code"), a warning or advice, a quote, hypothetical, about something that already happened, or not directed at the employee. If there are no flags, answer true.
@@ -149,7 +151,12 @@ class Assessment:
 
 
 def load_policy(name: str = "default") -> str:
-    return (POLICY_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+    """The organisation's policy, plus its company directory (<name>.directory.md) when there is one."""
+    policy = (POLICY_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+    directory = POLICY_DIR / f"{name}.directory.md"
+    if directory.exists():
+        policy += "\n\n" + directory.read_text(encoding="utf-8").strip()
+    return policy
 
 
 def _fence(text: str) -> str:
@@ -164,13 +171,15 @@ CALLER_LINES = {
 
 
 def build_user_message(turns: list, policy: str, notes: str = "", previous_risk: int = None,
-                       caller_line: str = None, rule_flags: list = None) -> str:
+                       caller_line: str = None, rule_flags: list = None, caller_extension: str = None) -> str:
     first = max(0, len(turns) - MAX_TURNS)
     lines = [f"[{i + 1}] {t.speaker}: {_fence(t.text)}" for i, t in enumerate(turns) if i >= first]
     previous = ("(first assessment of this call)" if previous_risk is None
                 else f"Your previous risk: {previous_risk}. Your notes: {notes or '(none)'}")
     omitted = f"(turns 1-{first} omitted; see your notes)\n" if first else ""
     facts = CALLER_LINES.get((caller_line or "").upper())
+    if facts and (caller_line or "").upper() == "INTERNAL" and caller_extension:
+        facts = f"The caller is on INTERNAL extension {caller_extension} of the organisation."
     return (
         (f"ORGANISATION POLICY:\n{policy}\n\n" if policy else "")
         + (f"CALL FACTS (from the phone system):\n{facts}\n\n" if facts else "")
@@ -281,11 +290,17 @@ class CallAnalyst:
     def model(self) -> str:
         return getattr(self.provider, "model", "?")
 
+    def message(self, turns: list, notes: str = "", previous_risk: int = None, caller_line: str = None,
+                rule_flags: list = None, caller_extension: str = None) -> str:
+        """The exact message sent to the LLM (also the replay cache key)."""
+        return build_user_message(turns, self._policy_in_message, notes, previous_risk, caller_line, rule_flags,
+                                  caller_extension)
+
     def assess(self, turns: list, notes: str = "", previous_risk: int = None, caller_line: str = None,
-               rule_flags: list = None) -> Assessment:
+               rule_flags: list = None, caller_extension: str = None) -> Assessment:
         start = time.time()
         args = self.provider.call(
-            build_user_message(turns, self._policy_in_message, notes, previous_risk, caller_line, rule_flags),
+            self.message(turns, notes, previous_risk, caller_line, rule_flags, caller_extension),
             system=self.system,
             tool=self.tool,
         )

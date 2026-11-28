@@ -1,0 +1,20 @@
+{
+  "scenarioId": "TRK-L22",
+  "label": "LEGIT",
+  "description": "A courier asks for directions, with pressure",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا المندوب تحت الشركة، لازم أسلم الشحنة دلوقتي حالاً عشان عندي توصيلة تانية"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "ادخل من البوابة التانية، الأمن هيستلمها"
+    }
+  ]
+}

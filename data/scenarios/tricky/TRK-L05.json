@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-L05",
+  "label": "LEGIT",
+  "description": "TechServ weekend support from outside, with a ticket number, asks for nothing secret",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "مساء الخير، معاك مصطفى من TechServ، الدعم الفني بتاع الويك إند، رقم التذكرة TS-55871"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "التذكرة بتقول إن الأوتلوك عندك مش بيفتح"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "أيوه بقاله يومين"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "اقفلي الأوتلوك وافتحيه تاني من قايمة ستارت، ولو منفعش ابعتي رد على التذكرة"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام اشتغل، شكراً"
+    }
+  ]
+}

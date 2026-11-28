@@ -14,8 +14,11 @@ public class MlServicesOptions
 {
     public const string SectionName = "MlServices";
 
-    /// <summary>true = in-process mocks (no Python needed); false = call the FastAPI services.</summary>
-    public bool UseMocks { get; set; } = true;
+    /// <summary>
+    /// true = in-process DEMO stubs: fake speech-to-text and a fixed word list instead of the rules, no AI analyst.
+    /// Off by default so the stub is never mistaken for ECFD; turn it on explicitly (--MlServices:UseMocks=true).
+    /// </summary>
+    public bool UseMocks { get; set; }
     public string AsrUrl { get; set; } = "http://localhost:8001";
     public string NlpUrl { get; set; } = "http://localhost:8002";
     public int AsrTimeoutSeconds { get; set; } = 60;
@@ -31,6 +34,11 @@ public class MlServicesOptions
     public string? AnalystUrl { get; set; }
     /// <summary>The analyst runs in the background, so a slow LLM never blocks the call.</summary>
     public int AnalystTimeoutSeconds { get; set; } = 90;
+    /// <summary>
+    /// When the instant rules hear a forbidden request, the employee's warning waits up to this long for the
+    /// analyst to confirm it is a real request (not negated, quoted or advice). No answer in time = warn anyway.
+    /// </summary>
+    public double AnalystConfirmSeconds { get; set; } = 5;
 
     /// <summary>Voice anti-spoofing service (ml/antispoof). Empty = mock (no voice evidence).</summary>
     public string? AntiSpoofUrl { get; set; }
@@ -41,7 +49,7 @@ public class MlServicesOptions
 // Wire contracts from docs/03_ECFD_Technical_Architecture.md (camelCase JSON).
 internal record AsrRequestDto(string SessionId, string SegmentId, int SampleRate, string AudioFormat, string LanguageHint, string AudioBase64);
 internal record AsrResponseDto(string SegmentId, string Text, float Confidence, bool IsFinal, long StartMs, long EndMs, string ModelVersion, double InferenceDurationMs);
-internal record AnalystTurnRequestDto(string SessionId, string Speaker, string Text, string? CallerLine);
+internal record AnalystTurnRequestDto(string SessionId, string Speaker, string Text, string? CallerLine, string? CallerExtension = null);
 internal record AnalystEndRequestDto(string SessionId);
 internal record NlpRequestDto(string SessionId, string SegmentId, string Text, string Language);
 internal record NlpTacticDto(string Type, float Confidence);
@@ -127,11 +135,11 @@ public class HttpAnalystClient : IAnalystClient
         _http = http;
     }
 
-    public async Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null,
+    public async Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null,
         CancellationToken cancellationToken = default)
     {
         using var response = await _http.PostAsJsonAsync("/v1/analyst/turn",
-            new AnalystTurnRequestDto(sessionId.ToString(), speaker, text, callerLine), cancellationToken);
+            new AnalystTurnRequestDto(sessionId.ToString(), speaker, text, callerLine, callerExtension), cancellationToken);
         await HttpAsrClient.EnsureSuccess(response, "Analyst", cancellationToken);
         return await response.Content.ReadFromJsonAsync<AnalystResult>(cancellationToken)
                ?? throw new MlServiceException("Analyst returned an empty response");
@@ -147,7 +155,7 @@ public class HttpAnalystClient : IAnalystClient
 /// <summary>Used when no AnalystUrl is configured (or with mocks): the rules alone score the call.</summary>
 public class DisabledAnalystClient : IAnalystClient
 {
-    public Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null,
+    public Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null,
         CancellationToken cancellationToken = default)
         => Task.FromResult<AnalystResult?>(null);
 

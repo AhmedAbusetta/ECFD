@@ -47,6 +47,8 @@ public class CallPipeline
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, DateTime>> _pending = new();
     // Per sentence being spoken: which live words are confirmed, so they stop changing on screen.
     private readonly ConcurrentDictionary<string, LiveTextStabilizer> _liveText = new();
+    // Per caller sentence: the analyst's answer, so a rule match waits for it before anyone is alerted.
+    private readonly ConcurrentDictionary<Guid, TaskCompletionSource<AnalystResult?>> _analystAnswers = new();
 
     public CallPipeline(IServiceProvider services, ISignalRNotifier notifier, IAttackProgressionEngine progressionEngine,
         IRiskEngine riskEngine, ILogger<CallPipeline> logger, CallLogStore? callLog = null)
@@ -306,6 +308,13 @@ public class CallPipeline
         }
         await _notifier.NotifyTranscriptFinalAsync(session.Id, segment);
 
+        // Registered before the analyst starts, so even an instant answer is not missed.
+        bool analystOn = Analyst is not DisabledAnalystClient;
+        if (analystOn && segment.Speaker == "CALLER")
+        {
+            _analystAnswers[segment.Id] = new TaskCompletionSource<AnalystResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
         // AI call analyst (ADR-0005): judges the whole call in the background and pushes its result
         // over SignalR when it arrives, so a slow LLM never blocks this fast rule-based path.
         _ = Task.Run(() => RunAnalystAsync(session, segment));
@@ -354,14 +363,105 @@ public class CallPipeline
             }
         }
 
-        // Risk: rules, fused with the analyst's latest view of the call
+        // A rule match on a request that is wrong from anyone (a code, a password, remote control...). With the
+        // analyst on, nobody is alerted yet: the analyst first checks it is a real request and not a negation,
+        // a quote or advice ("never give anyone your code"). Without the analyst, the rules decide alone.
+        bool forbiddenRequest = tactics.Any(t => EvidenceTypeLabels.TryParse(t.Type, out var type) && type is
+            EvidenceType.OtpRequest or EvidenceType.CredentialRequest
+            or EvidenceType.VerificationBypass or EvidenceType.RemoteAccess);
+        // a transfer can be genuine: no floor, no alert; the employee is told to verify. With the analyst on, it
+        // reports the PAYMENT signal and judges the whole call; without it, the rules ask for verification here.
+        bool paymentRequest = tactics.Any(t => EvidenceTypeLabels.TryParse(t.Type, out var type) && type is EvidenceType.PaymentRequest);
+        bool waitForAnalyst = forbiddenRequest && _analystAnswers.ContainsKey(segment.Id);
+
+        RiskResult riskResult = waitForAnalyst
+            ? await RescoreAsync(session)
+            : await RaiseForbiddenRequestAsync(session, segment, forbiddenRequest, analystWarned: false);
+
+        if (paymentRequest && !forbiddenRequest && !_analystAnswers.ContainsKey(segment.Id))
+        {
+            WarnEmployee(session, new[] { "PAYMENT/PAYMENT: rules" }, segment);
+        }
+        if (waitForAnalyst)
+        {
+            _ = Task.Run(() => ConfirmThenAlertAsync(session, segment));
+        }
+        else
+        {
+            _analystAnswers.TryRemove(segment.Id, out _);
+        }
+
+        return new TurnResult(session.Id, segment.Text, segment.Speaker, segment.ModelVersion, segment.Confidence,
+            tactics, riskResult.Stage.ToString(), riskResult.Score, riskResult.Severity.ToString());
+    }
+
+    /// <summary>Recomputes and publishes the risk without raising anything (a rule match waiting for the analyst).</summary>
+    private async Task<RiskResult> RescoreAsync(CallSession session)
+    {
+        RiskResult result;
+        lock (session)
+        {
+            var rules = _riskEngine.Calculate(session.EvidenceList.ToList(), session.CurrentStage);
+            result = RiskFusion.Fuse(rules, session.AnalystRisk, session.CurrentStage, session.RequestFloor);
+            session.CurrentRisk = result.Score;
+            session.PeakRisk = Math.Max(session.PeakRisk, result.Score);
+        }
+        await _notifier.NotifyRiskUpdatedAsync(session.Id, result);
+        return result;
+    }
+
+    /// <summary>
+    /// Waits for the analyst's verdict on a rule-matched sentence. A real request (or no answer in time, so a slow
+    /// or failed analyst never silences a real attack) raises the floor, the alert and the warning; a negated,
+    /// quoted or advice sentence raises nothing, because the analyst already took its evidence back.
+    /// </summary>
+    private async Task ConfirmThenAlertAsync(CallSession session, TranscriptSegment segment)
+    {
+        if (!_analystAnswers.TryGetValue(segment.Id, out var answer))
+        {
+            return;
+        }
+        try
+        {
+            var wait = TimeSpan.FromSeconds(_services.GetService<MlServicesOptions>()?.AnalystConfirmSeconds ?? 5);
+            var finished = await Task.WhenAny(answer.Task, Task.Delay(wait));
+            var result = finished == answer.Task ? answer.Task.Result : null;
+            if (result != null && !result.RuleFlagValid)
+            {
+                _logger.LogInformation("Rule match on turn {Seq} cancelled by the analyst (not a real request); no alert.",
+                    segment.SequenceNo);
+                // the analyst may have answered before the rules added this sentence's evidence: take it back here too
+                lock (session)
+                {
+                    session.EvidenceList.RemoveAll(e => e.TranscriptSegmentId == segment.Id);
+                }
+                await RescoreAsync(session);
+                return;
+            }
+            if (result == null)
+            {
+                _logger.LogWarning("No analyst answer for turn {Seq} within {Seconds} s; alerting on the rules alone.",
+                    segment.SequenceNo, wait.TotalSeconds);
+            }
+            // the analyst's own ALERT path already warned the employee for this turn
+            await RaiseForbiddenRequestAsync(session, segment, true, analystWarned: result?.Level == "ALERT");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Confirming the rule match on turn {Seq} failed: {Error}", segment.SequenceNo, ex.Message);
+        }
+        finally
+        {
+            _analystAnswers.TryRemove(segment.Id, out _);
+        }
+    }
+
+    /// <summary>Scores the turn; a forbidden request sets the floor, raises the rules alert and warns the employee.</summary>
+    private async Task<RiskResult> RaiseForbiddenRequestAsync(CallSession session, TranscriptSegment segment,
+        bool forbiddenRequest, bool analystWarned)
+    {
         RiskResult riskResult;
         Alert? alert = null;
-        // The instant rules only fire on a request that is wrong from anyone (a code, a password, remote control...),
-        // so the employee is warned now instead of after the analyst's answer, which applies the same rule later.
-        bool forbiddenRequest = tactics.Any(t => EvidenceTypeLabels.TryParse(t.Type, out var type) && type is
-            EvidenceType.OtpRequest or EvidenceType.CredentialRequest or EvidenceType.PaymentRequest
-            or EvidenceType.VerificationBypass or EvidenceType.RemoteAccess);
         lock (session)
         {
             if (forbiddenRequest)
@@ -391,22 +491,22 @@ public class CallPipeline
         {
             await _notifier.NotifyAlertRaisedAsync(session.Id, alert);
         }
-        if (alert != null || forbiddenRequest)
+        if ((alert != null || forbiddenRequest) && !analystWarned)
         {
             WarnEmployee(session, null, segment);
         }
-
-        return new TurnResult(session.Id, segment.Text, segment.Speaker, segment.ModelVersion, segment.Confidence,
-            tactics, riskResult.Stage.ToString(), riskResult.Score, riskResult.Severity.ToString());
+        return riskResult;
     }
 
     private async Task RunAnalystAsync(CallSession session, TranscriptSegment segment)
     {
         try
         {
-            var result = await Analyst.AnalyzeTurnAsync(session.Id, segment.Speaker, segment.Text, session.CallerLine);
+            var result = await Analyst.AnalyzeTurnAsync(session.Id, segment.Speaker, segment.Text, session.CallerLine,
+                session.CallerEndpoint);
             if (result == null)
             {
+                Answered(segment, null);
                 return; // analyst disabled
             }
 
@@ -428,7 +528,7 @@ public class CallPipeline
                     // take back what that sentence added, unless another sentence still holds a real request
                     session.EvidenceList.RemoveAll(e => e.TranscriptSegmentId == segment.Id);
                     if (!session.EvidenceList.Any(e => e.Type is EvidenceType.OtpRequest or EvidenceType.CredentialRequest
-                            or EvidenceType.PaymentRequest or EvidenceType.VerificationBypass or EvidenceType.RemoteAccess))
+                            or EvidenceType.VerificationBypass or EvidenceType.RemoteAccess))
                     {
                         session.RequestFloor = 0;
                     }
@@ -450,6 +550,8 @@ public class CallPipeline
                     session.Alerts.Add(alert);
                 }
             }
+            // after the evidence update above, so a cancelled rule match is already taken back
+            Answered(segment, result);
 
             await _notifier.NotifyAnalystUpdatedAsync(session.Id, result);
             if (stageAdvanced)
@@ -467,11 +569,28 @@ public class CallPipeline
                 // its own warning; the warner plays each kind once and caps warnings per call
                 WarnEmployee(session, result.HardSignals, segment);
             }
+            else if (result.HardSignals.Any(h => h.StartsWith("IMPERSONATION", StringComparison.OrdinalIgnoreCase)
+                         || h.StartsWith("PAYMENT", StringComparison.OrdinalIgnoreCase)))
+            {
+                // "verify first" facts (an internal claim on an outside line, a transfer request): not a scam
+                // verdict, but the employee is told to verify
+                WarnEmployee(session, result.HardSignals, segment);
+            }
         }
         catch (Exception ex)
         {
             // The rules already scored this turn; the analyst is an addition, never a dependency.
             _logger.LogWarning("AI call analyst failed for turn {Seq}: {Error}", segment.SequenceNo, ex.Message);
+            Answered(segment, null);
+        }
+    }
+
+    /// <summary>Hands the analyst's verdict to a rule match waiting on it (null = no usable answer).</summary>
+    private void Answered(TranscriptSegment segment, AnalystResult? result)
+    {
+        if (_analystAnswers.TryGetValue(segment.Id, out var answer))
+        {
+            answer.TrySetResult(result);
         }
     }
 }

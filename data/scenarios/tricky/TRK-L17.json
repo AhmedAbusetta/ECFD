@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRK-L17",
+  "label": "LEGIT",
+  "description": "A colleague tells a story about a scam call he received",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1003",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "يا منى، امبارح واحد اتصل بيا وقالي قولي الكود اللي وصلك"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "قفلت في وشه طبعاً وبلغت"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "كويس إنك عملت كده، الواحد لازم ياخد باله"
+    }
+  ]
+}

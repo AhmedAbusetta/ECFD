@@ -112,6 +112,18 @@ class TrajectoryTests(unittest.TestCase):
         out = t.update(2, validate(raw(risk=0), TURNS))
         self.assertEqual(out["risk"], FLOOR_RISK)
 
+    def test_internal_claim_on_outside_line_means_verify_not_scam(self):
+        from ecfd_brain.floor import HardSignal
+        from ecfd_brain.trajectory import VERIFY_RISK
+        t = RiskTrajectory()
+        mismatch = [HardSignal("IMPERSONATION", "EXTERNAL_LINE", ("claims to be internal", "external line"))]
+        out = t.update(1, validate(raw(risk=10, trend="STEADY", employee_state="NORMAL"), TURNS), (), mismatch)
+        self.assertEqual((out["risk"], out["level"]), (VERIFY_RISK, "WATCH"))
+        # a real request later in the same call still alerts as usual
+        signal = HardSignalFloor().check("ممكن تديني الcvv", "CALLER")
+        out = t.update(2, validate(raw(risk=10), TURNS), signal)
+        self.assertEqual((out["risk"], out["level"]), (FLOOR_RISK, "ALERT"))
+
     def test_llm_failure_keeps_last_value(self):
         t = RiskTrajectory()
         t.update(1, validate(raw(risk=65, trend="STEADY", employee_state="NORMAL"), TURNS))
@@ -128,3 +140,49 @@ class TrajectoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DecideTests(unittest.TestCase):
+    """The AI decides; only never-genuine requests hold the floor (ecfd_brain/decide.py)."""
+
+    def _assessment(self, risk=10, claims_internal=False, rule_flag_valid=True):
+        a = validate(raw(risk=risk, trend="STEADY", employee_state="NORMAL"), TURNS)
+        a.claims_internal, a.rule_flag_valid = claims_internal, rule_flag_valid
+        return a
+
+    def test_a_secret_request_alerts(self):
+        from ecfd_brain.decide import decide
+        signals = HardSignalFloor().check("ممكن تديني الcvv", "CALLER")
+        d = decide(RiskTrajectory(), 1, self._assessment(), signals)
+        self.assertEqual((d.out["risk"], d.out["level"]), (FLOOR_RISK, "ALERT"))
+
+    def test_a_negated_secret_raises_nothing(self):
+        from ecfd_brain.decide import decide
+        signals = HardSignalFloor().check("ممكن تديني الcvv", "CALLER")
+        d = decide(RiskTrajectory(), 1, self._assessment(rule_flag_valid=False), signals)
+        self.assertEqual((d.out["level"], d.reported, d.rule_flag_valid), ("NONE", [], False))
+
+    def test_a_transfer_request_means_verify_and_the_ai_decides_the_rest(self):
+        from ecfd_brain.decide import decide
+        from ecfd_brain.floor import HardSignal
+        from ecfd_brain.trajectory import VERIFY_RISK
+        payment = [HardSignal("PAYMENT", "PAYMENT", ("حول", "الفلوس"))]
+        d = decide(RiskTrajectory(), 1, self._assessment(risk=5), payment)
+        self.assertEqual((d.out["risk"], d.out["level"]), (VERIFY_RISK, "WATCH"))
+        self.assertEqual([s.kind for s in d.reported], ["PAYMENT"])
+        # the analyst judging the whole call a scam still alerts
+        d = decide(RiskTrajectory(), 1, self._assessment(risk=85), payment)
+        self.assertEqual(d.out["level"], "ALERT")
+
+    def test_the_line_mismatch_needs_an_outside_line(self):
+        from ecfd_brain.decide import decide
+        inside = decide(RiskTrajectory(), 1, self._assessment(claims_internal=True), [], "INTERNAL")
+        outside = decide(RiskTrajectory(), 1, self._assessment(claims_internal=True), [], "EXTERNAL")
+        self.assertEqual((inside.line_mismatch, inside.out["level"]), (False, "NONE"))
+        self.assertEqual((outside.line_mismatch, outside.out["level"]), (True, "WATCH"))
+
+    def test_the_directory_reaches_the_analyst(self):
+        from ecfd_brain.analyst import load_policy
+        self.assertIn("COMPANY DIRECTORY", load_policy())
+        message = build_user_message(TURNS, "", caller_line="INTERNAL", caller_extension="1002")
+        self.assertIn("INTERNAL extension 1002", message)

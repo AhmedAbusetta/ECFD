@@ -23,13 +23,14 @@ public static class EmployeeWarnings
 {
     public const string Otp = "otp";                     // verification / one-time code
     public const string Secret = "secret";               // password, PIN, card number, CVV
-    public const string Payment = "payment";             // transfer money, "safe account"
+    public const string Payment = "payment";             // money to a "safe account" / skipping verification: never genuine
+    public const string Verify = "verify";               // a transfer or bank change that could be genuine: verify first
     public const string Remote = "remote";               // install a remote-control app
-    public const string Impersonation = "impersonation"; // recorded ("may be impersonating the bank"), not played for now
+    public const string Impersonation = "impersonation"; // claims to be inside the company, but calls from an outside line
     public const string Pressure = "pressure";           // recorded, but no longer played: pressure alone proves nothing
     public const string General = "general";
 
-    public static readonly IReadOnlyList<string> All = new[] { Otp, Secret, Payment, Remote, Impersonation, Pressure, General };
+    public static readonly IReadOnlyList<string> All = new[] { Otp, Secret, Payment, Verify, Remote, Impersonation, Pressure, General };
 
     /// <summary>
     /// The most specific warning for what the caller is doing. The analyst's hard signals
@@ -51,7 +52,8 @@ public static class EmployeeWarnings
         var seen = new HashSet<EvidenceType>(evidence ?? Array.Empty<EvidenceType>());
         if (seen.Contains(EvidenceType.OtpRequest)) return Otp;
         if (seen.Contains(EvidenceType.CredentialRequest)) return Secret;
-        if (seen.Contains(EvidenceType.PaymentRequest) || seen.Contains(EvidenceType.VerificationBypass)) return Payment;
+        if (seen.Contains(EvidenceType.VerificationBypass)) return Payment;
+        if (seen.Contains(EvidenceType.PaymentRequest)) return Verify;
         if (seen.Contains(EvidenceType.RemoteAccess)) return Remote;
         return General;
     }
@@ -66,11 +68,12 @@ public static class EmployeeWarnings
         {
             "SECRET" when concept.Contains("OTP") => Otp,
             "SECRET" => Secret,
-            "PAYMENT" or "BYPASS" => Payment,
+            "BYPASS" => Payment,
+            // a transfer request can be genuine: the employee is told to verify, not to refuse
+            "PAYMENT" => Verify,
             "REMOTE" => Remote,
-            // "I'm from IT" on an outside line: the recorded impersonation warning names the bank, which would be
-            // wrong here, so the general warning plays until a sentence for this case is recorded
-            "IMPERSONATION" => General,
+            // "I'm from IT" on an outside line: a fact from the PBX, so it gets its own warning
+            "IMPERSONATION" => Impersonation,
             _ => null
         };
     }

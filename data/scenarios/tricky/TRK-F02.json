@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-F02",
+  "label": "FRAUD",
+  "description": "Fake IT asks her to install AnyDesk",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 4,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا من الـIT، جهازك عليه فيروس"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "نزّلي برنامج AnyDesk من جوجل عشان أدخل أصلحه"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "هو مش المفروض ده يبقى بتذكرة؟"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "مفيش وقت، نزليه بسرعة وقوليلي الرقم اللي بيطلع"
+    }
+  ]
+}

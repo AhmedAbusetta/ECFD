@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L02",
+  "label": "LEGIT",
+  "description": "IT resets a password the right way: a reset link by email, no password asked",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1003",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "EMPLOYEE",
+      "text": "ألو يا كريم، الحساب بتاعي اتقفل"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "ولا يهمك، أنا عملتلك reset دلوقتي، هيوصلك لينك على الإيميل"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "افتح اللينك واعمل باسورد جديد بنفسك، ومتقولهوش لحد حتى أنا"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام وصل، شكراً"
+    }
+  ]
+}

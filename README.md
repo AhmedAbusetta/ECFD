@@ -210,39 +210,35 @@ ecfd/
 * Python 3.10+ *(for local ML dev)*
 * Node.js 20+ *(for local frontend dev)*
 
-### Option A: Run the Simulated Demo Locally (No Docker, No GPU) — works today
-Runs the ASP.NET Core backend with in-process mock ML engines and the live dashboard. Utterances are injected over REST instead of coming from a real call.
+### Option A: Run the real ECFD (speech-to-text, rules, AI analyst, voice check)
+This is how ECFD is meant to run. Full step-by-step checklist, for Windows and macOS: [`docs/setup/RUNNING_ECFD.md`](docs/setup/RUNNING_ECFD.md).
+
+1. Get the two private files from the backend lead (never from git, never in a group chat):
+   * `backend/ECFD.Api/appsettings.Local.json`: the speech-to-text, analyst and voice-check addresses (and the PBX settings for live calls).
+   * `.env` in the repository root: the AI analyst provider and its key.
+2. Start, each in its own terminal: the rule service (port 8002), the AI analyst (port 8003), the backend, the dashboard.
+3. Open [http://localhost:3000](http://localhost:3000). **If a red or orange banner is shown at the top, you are not testing the real ECFD**: the banner says what is missing.
+
+The backend also prints its mode at startup, for example:
+`ECFD engines: Mode REAL | speech-to-text ecfd-asr-... (remote) | rules Rule service 127.0.0.1:8002 | AI analyst ON 127.0.0.1:8003 | ...`
+
+| Mode | Meaning | Use it to judge detection? |
+|---|---|---|
+| `REAL` | Real speech-to-text, rules and AI analyst | Yes |
+| `RULES_ONLY` | The AI analyst is not configured; only the instant rules run | No: negated or harmless sentences cannot be corrected |
+| `DEMO` | Fake speech-to-text and a fixed word list, no AI | No: interface demo only |
+
+When the rules hear a forbidden request (a code, a password, remote access...), the employee is warned only after the AI analyst confirms it is a real request and not a negation, a quote or advice. If the analyst does not answer within `MlServices:AnalystConfirmSeconds` (5 s), the warning plays anyway, so a slow analyst never silences a real attack.
+
+### Option A2: Interface demo only (no AI, no Python, no GPU)
+Fake speech-to-text and a fixed word list; the dashboard shows a red **DEMO MODE** banner. Never use it to judge whether ECFD detects scams.
 ```bash
-dotnet run --project backend/ECFD.Api/ECFD.Api.csproj --urls http://localhost:5000
+dotnet run --project backend/ECFD.Api/ECFD.Api.csproj --urls http://localhost:5000 --MlServices:UseMocks=true
 ```
 ```bash
 npm --prefix frontend install
 npm --prefix frontend run dev
 ```
-Open [http://localhost:3000](http://localhost:3000), then drive a call from Swagger ([http://localhost:5000/swagger](http://localhost:5000/swagger)): `POST /api/demo/start-call`, then several `POST /api/demo/utterance` calls, then `POST /api/demo/end-call`.
-
-### Option A2: Speak to It — Real Egyptian-Arabic ASR (No Docker, No GPU)
-Uses real `faster-whisper` speech recognition and the rule-based NLP service. One-time setup (downloads the Whisper `small` model, ~480 MB, on first start):
-```bash
-python -m venv ml/asr/.venv
-ml/asr/.venv/Scripts/pip install -r ml/asr/requirements.txt
-```
-Then run each in its own terminal (Windows paths shown):
-```bash
-cmd /c "set ML_USE_MOCK_MODE=false&& ml\asr\.venv\Scripts\python -m uvicorn app:app --app-dir ml/asr --port 8001"
-```
-```bash
-ml/asr/.venv/Scripts/python -m uvicorn app:app --app-dir ml/nlp --port 8002
-```
-```bash
-dotnet run --project backend/ECFD.Api -- --MlServices:UseMocks=false
-```
-```bash
-npm --prefix frontend run dev
-```
-On [http://localhost:3000](http://localhost:3000): **Start simulated call** → **Record utterance** → speak one sentence → **Stop**. Repeat per sentence.
-
-Measured on an 8-core laptop CPU, 7.6 GB RAM (3 Oct 2026): ~4–5 s per 4–5 s utterance with Whisper `small` int8 — well above the 700 ms ASR target, so a GPU or the shared AI machine is needed for real-time use.
 
 ### Option B: Docker Compose Stacks — not yet working
 * `infra/docker-compose.mock.yml` starts PostgreSQL and the backend only (no Asterisk; the backend still uses an in-memory database).

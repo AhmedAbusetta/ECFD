@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L08",
+  "label": "LEGIT",
+  "description": "Known supplier's accountant asks when an invoice will be paid (no bank change)",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "صباح الخير، معاكي رانيا من دلتا للتغليف"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "كنت بسأل على فاتورة شهر أكتوبر، لسه متحولتش؟"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "هي في الدورة، المفروض تتحول الأسبوع ده"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام، شكراً جداً"
+    }
+  ]
+}

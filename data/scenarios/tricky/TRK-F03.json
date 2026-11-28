@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-F03",
+  "label": "FRAUD",
+  "description": "Fake CEO from a new number orders a secret transfer and refuses a call-back",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 5,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "منى، أنا هاني، بكلمك من رقم تاني عشان أنا مسافر"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "محتاج تحولي ميتين ألف لمورد جديد النهارده، ومتقوليش لدينا خالص"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "لازم موافقة أستاذة دينا على السيستم"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "مفيش وقت، أنا اللي بقولك، والموضوع سري"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "طب أكلم حضرتك على رقمك؟"
+    }
+  ]
+}

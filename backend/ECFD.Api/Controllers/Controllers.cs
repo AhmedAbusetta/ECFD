@@ -31,6 +31,37 @@ public class HealthController : ControllerBase
     }
 }
 
+/// <summary>Which engines are really running (real AI, rules only, or the demo word list), for the dashboard banner.</summary>
+[ApiController]
+[Route("api/status")]
+public class StatusController : ControllerBase
+{
+    private readonly ECFD.Api.Pipeline.SystemStatus _status;
+    private readonly ECFD.Infrastructure.MLClients.MlServicesOptions _ml;
+    private readonly IHttpClientFactory _http;
+
+    public StatusController(ECFD.Api.Pipeline.SystemStatus status, ECFD.Infrastructure.MLClients.MlServicesOptions ml,
+        IHttpClientFactory http)
+    {
+        _status = status;
+        _ml = ml;
+        _http = http;
+    }
+
+    /// <summary>The startup status plus a live check of the AI analyst: is it working, and which model is it.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct)
+    {
+        var analyst = await ECFD.Api.Pipeline.AnalystCheck.RunAsync(_status, _ml, _http.CreateClient(), ct);
+        return Ok(_status with
+        {
+            Mode = analyst.Healthy == false && _status.Mode == "REAL" ? "RULES_ONLY" : _status.Mode,
+            Analyst = analyst.Describe(_status.Analyst),
+            Warnings = _status.Warnings.Concat(analyst.Warnings).ToList(),
+        });
+    }
+}
+
 /// <summary>History of finished calls and the feedback people gave on them.</summary>
 [ApiController]
 [Route("api/calls")]

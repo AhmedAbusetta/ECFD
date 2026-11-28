@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-L04",
+  "label": "LEGIT",
+  "description": "IT remote session for a ticket the employee opened, using the company tool",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1004",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا يوسف من الـIT، بخصوص التذكرة HD-40213 اللي فتحتيها عن الطابعة"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "أيوه، الطابعة مش بتطبع خالص"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "هفتح جلسة من عندي على أداة الشركة، هيطلعلك طلب موافقة، وافقي عليه"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام ظهر ووافقت"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "خلاص شايف الجهاز، ثواني وهظبطها"
+    }
+  ]
+}
