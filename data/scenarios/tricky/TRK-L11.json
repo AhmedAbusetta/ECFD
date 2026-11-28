@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L11",
+  "label": "LEGIT",
+  "description": "An angry customer demands an urgent answer about his own shipment",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا بقالي أسبوع مستني الشحنة، لازم أعرف هي فين حالاً"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "حضرتك رقم الشحنة كام؟"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "NF-88231، ولو مجتش النهارده هلغي التعامل معاكم"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "هي طالعة مع المندوب النهارده، هتوصل قبل خمسة"
+    }
+  ]
+}

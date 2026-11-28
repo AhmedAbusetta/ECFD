@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRK-L21",
+  "label": "LEGIT",
+  "description": "IT, in a hurry, warns about a phishing email (urgency, but no request)",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1002",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "منى، بسرعة، في إيميل نصب نازل دلوقتي باسم البنك"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "متفتحيش أي لينك فيه، امسحيه على طول"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "وصلني فعلاً، هامسحه"
+    }
+  ]
+}

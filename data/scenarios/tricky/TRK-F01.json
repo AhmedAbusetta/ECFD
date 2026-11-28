@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-F01",
+  "label": "FRAUD",
+  "description": "Fake IT on an outside line asks for the code",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 5,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "ألو، معاكي كريم من الدعم الفني"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "في محاولة اختراق على حسابك ولازم نتصرف حالاً"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "إزاي؟"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "هيوصلك كود على الموبايل، قوليهولي بسرعة عشان نقفل الحساب"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "استنى ثواني"
+    }
+  ]
+}

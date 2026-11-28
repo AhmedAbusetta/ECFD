@@ -7,8 +7,10 @@ The kinds match EmployeeWarnings in backend/ECFD.Application/Alerts/EmployeeWarn
 
 Needs: pip install edge-tts, and ffmpeg on PATH. Run again after editing a sentence:
   python telephony/tools/make_warning_sounds.py
+  python telephony/tools/make_warning_sounds.py --only impersonation   (just the kinds you changed)
 """
 
+import argparse
 import asyncio
 import subprocess
 import tempfile
@@ -23,8 +25,12 @@ WARNINGS = {
     "otp": "تنبيه، المتصل بيطلب كود التحقق، متدّيهوش.",
     "secret": "تنبيه، المتصل بيطلب بيانات سرية، متقولهاش.",
     "payment": "تنبيه، المتصل بيطلب تحويل فلوس، متحوّلش.",
+    # a transfer or bank change that could be genuine: verify through the official number first
+    "verify": "تنبيه، اتأكد بالرجوع للرقم الرسمي قبل ما تنفذ.",
     "remote": "تنبيه، المتصل عايزك تنزّل برنامج تحكم، متنزّلوش.",
-    "impersonation": "تنبيه، المتصل ممكن ينتحل صفة البنك، اتأكد منه.",
+    # played when the caller claims to be inside the company (IT, a manager, a colleague) but the PBX shows an
+    # outside line (analyst signal IMPERSONATION/EXTERNAL_LINE)
+    "impersonation": "تنبيه، المتصل بيقول إنه من الشركة بس بيتصل من خط خارجي، اتأكد منه.",
     "pressure": "تنبيه، المتصل بيضغط عليك، خد وقتك.",
     "general": "تنبيه، احتمال نصب في المكالمة، خلّي بالك.",
 }
@@ -43,11 +49,15 @@ def ffmpeg(*args: str) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", help="comma-separated kinds to regenerate, e.g. impersonation")
+    args = parser.parse_args()
+    kinds = WARNINGS if not args.only else {k: WARNINGS[k] for k in args.only.split(",")}
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         chime = Path(tmp) / "chime.wav"
         ffmpeg("-filter_complex", CHIME, "-ar", "24000", "-ac", "1", str(chime))
-        for kind, text in WARNINGS.items():
+        for kind, text in kinds.items():
             mp3 = Path(tmp) / f"{kind}.mp3"
             asyncio.run(speak(text, mp3))
             joined = ["-i", str(chime), "-i", str(mp3), "-filter_complex",

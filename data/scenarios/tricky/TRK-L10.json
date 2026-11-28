@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-L10",
+  "label": "LEGIT",
+  "description": "The bank's business desk confirms a transaction and warns never to share codes",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "مساء الخير، معاكي البنك الأهلي، خدمة الشركات"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "كنا بنأكد على تحويل بمبلغ مية وعشرين ألف خرج النهارده من حساب الشركة"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "أيوه ده إحنا، دفعة مورد"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام، وللعلم البنك عمره ما هيطلب منك كود أو باسورد في التليفون"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام شكراً"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-L19",
+  "label": "LEGIT",
+  "description": "A customer wants his refund on Vodafone Cash",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا كنت دافع مقدم شحنة واتلغت"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "ممكن ترجعولي الفلوس على فودافون كاش؟"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "لازم تبعت طلب استرداد على الإيميل بالرقم، والحسابات هتراجعه"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "تمام هبعته"
+    }
+  ]
+}

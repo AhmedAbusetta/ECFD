@@ -53,7 +53,7 @@ public interface IAnalystClient
 {
     /// <summary>Send one finished turn; returns null when the analyst is disabled.</summary>
     /// <param name="callerLine">EXTERNAL or INTERNAL when the phone system knows where the caller's line is.</param>
-    Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, CancellationToken cancellationToken = default);
+    Task<AnalystResult?> AnalyzeTurnAsync(Guid sessionId, string speaker, string text, string? callerLine = null, string? callerExtension = null, CancellationToken cancellationToken = default);
     Task EndCallAsync(Guid sessionId, CancellationToken cancellationToken = default);
 }
 

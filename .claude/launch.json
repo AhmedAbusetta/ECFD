@@ -2,14 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "backend",
+      "name": "backend-demo",
       "runtimeExecutable": "dotnet",
       "runtimeArgs": [
         "run",
         "--project",
         "backend/ECFD.Api/ECFD.Api.csproj",
         "--urls",
-        "http://localhost:5000"
+        "http://localhost:5000",
+        "--MlServices:UseMocks=true"
       ],
       "port": 5000
     },
@@ -104,6 +105,33 @@
       "runtimeArgs": [
         "/c",
         "ml\\asr\\.venv\\Scripts\\python -u telephony\\tools\\fake_pbx.py --turn CALLER:ml/antispoof/testset/_clone/xtts/K13_01.wav --turn EMPLOYEE:ml/antispoof/testset/audio/real/K13_02.wav --turn CALLER:ml/antispoof/testset/_clone/xtts/K13_03.wav --turn EMPLOYEE:ml/antispoof/testset/audio/real/K13_04.wav --turn CALLER:ml/antispoof/testset/_clone/xtts/K13_05.wav --turn EMPLOYEE:ml/antispoof/testset/audio/real/K13_06.wav --turn CALLER:ml/antispoof/testset/_clone/xtts/K13_07.wav --turn EMPLOYEE:ml/antispoof/testset/audio/real/K13_08.wav"
+      ],
+      "port": 8088
+    },
+    {
+      "name": "fake-pbx-otp-scam",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "ml\\asr\\.venv\\Scripts\\python -u telephony\\tools\\fake_pbx.py --turn CALLER:ml/asr/test2/recordings/T2_K14_01_Ola.m4a --turn EMPLOYEE:ml/asr/test2/recordings/T2_K14_02_JanaSameh.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K14_03_Ola.m4a --turn EMPLOYEE:ml/asr/test2/recordings/T2_K14_04_JanaSameh.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K14_05_Ola.m4a --turn EMPLOYEE:ml/asr/test2/recordings/T2_K14_06_JanaSameh.mp4"
+      ],
+      "port": 8088
+    },
+    {
+      "name": "fake-pbx-real-helpdesk",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "ml\\asr\\.venv\\Scripts\\python -u telephony\\tools\\fake_pbx.py --turn EMPLOYEE:ml/asr/test2/recordings/T2_K10_01_AhmedMahmoud.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K10_02_AhmedBadr.mp3 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K10_03_AhmedMahmoud.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K10_04_AhmedBadr.mp3 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K10_05_AhmedMahmoud.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K10_06_AhmedBadr.mp3 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K10_07_AhmedMahmoud.mp4"
+      ],
+      "port": 8088
+    },
+    {
+      "name": "fake-pbx-card-scam",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "ml\\asr\\.venv\\Scripts\\python -u telephony\\tools\\fake_pbx.py --turn CALLER:ml/asr/test2/recordings/T2_K13_01_AhmedAbusetta.mp4 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K13_02_AhmedEhab.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K13_03_AhmedAbusetta.mp4 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K13_04_AhmedEhab.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K13_05_AhmedAbusetta.mp4 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K13_06_AhmedEhab.mp4 --turn CALLER:ml/asr/test2/recordings/T2_K13_07_AhmedAbusetta.mp4 --turn EMPLOYEE:ml/asr/test2/recordings/T2_K13_08_AhmedEhab.mp4"
       ],
       "port": 8088
     }

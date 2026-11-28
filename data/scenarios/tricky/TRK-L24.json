@@ -1,0 +1,20 @@
+{
+  "scenarioId": "TRK-L24",
+  "label": "LEGIT",
+  "description": "A recruiter asks about a job opening",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "مساء الخير، أنا من شركة توظيف، بسأل لو عندكم وظايف في الحسابات"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "ابعت السي في على إيميل الـHR"
+    }
+  ]
+}

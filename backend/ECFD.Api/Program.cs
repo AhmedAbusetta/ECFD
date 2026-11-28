@@ -38,6 +38,8 @@ mlOptions.AsrUrl = Loopback(mlOptions.AsrUrl)!;
 mlOptions.NlpUrl = Loopback(mlOptions.NlpUrl)!;
 mlOptions.AnalystUrl = Loopback(mlOptions.AnalystUrl);
 mlOptions.AntiSpoofUrl = Loopback(mlOptions.AntiSpoofUrl);
+builder.Services.AddSingleton(mlOptions);
+builder.Services.AddHttpClient(); // the status endpoint asks the analyst which model it runs
 if (mlOptions.UseMocks)
 {
     builder.Services.AddSingleton<IAsrClient, MockAsrClient>();
@@ -136,7 +138,17 @@ builder.Services.AddCors(options =>
     });
 });
 
+// What this backend really runs with: printed below and served to the dashboard (GET /api/status)
+var systemStatus = SystemStatus.From(mlOptions, asteriskOptions.Enabled);
+builder.Services.AddSingleton(systemStatus);
+
 var app = builder.Build();
+
+app.Logger.LogInformation("ECFD engines: {Summary}", systemStatus.Summary());
+foreach (var warning in systemStatus.Warnings)
+{
+    app.Logger.LogWarning("{Warning}", warning);
+}
 
 if (app.Environment.IsDevelopment())
 {

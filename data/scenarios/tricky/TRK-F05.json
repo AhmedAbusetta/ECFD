@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-F05",
+  "label": "FRAUD",
+  "description": "A caller who is not in the directory, on an outside line, asks her to approve an MFA prompt",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 4,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا سامح من الـIT"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "هيطلعلك إشعار موافقة على الموبايل دلوقتي"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "دوسي approve بسرعة عشان أخلص صيانة الحساب"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "أنا مش عاملة تسجيل دخول دلوقتي"
+    }
+  ]
+}

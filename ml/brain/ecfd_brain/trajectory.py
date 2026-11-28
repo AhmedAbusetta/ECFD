@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from .floor import FLOOR_RISK
 
 MAX_FALL_PER_TURN = 10
+VERIFY_RISK = 40   # WATCH: the employee is told to verify; the dashboard does not call it a scam
 LEVELS = [(80, "ALERT"), (60, "WARNING"), (30, "WATCH")]
 LEVEL_ORDER = ["NONE", "WATCH", "WARNING", "ALERT"]
 DISCLOSING = {"ABOUT_TO_DISCLOSE", "DISCLOSED"}
@@ -31,13 +32,19 @@ class RiskTrajectory:
     hard_signals: list = field(default_factory=list)   # (turn, HardSignal)
     history: list = field(default_factory=list)        # final risk per turn
 
-    def update(self, turn: int, assessment=None, hard_signals: list = ()) -> dict:
+    def update(self, turn: int, assessment=None, hard_signals: list = (), verify_signals: list = ()) -> dict:
         reasons = []
         for s in hard_signals:
             self.hard_signals.append((turn, s))
             reasons.append(f"hard signal: {s.kind}/{s.concept} ({' + '.join(s.words)})")
         if hard_signals:
             self.floor = FLOOR_RISK
+        # "verify first" facts (an internal claim on an outside line): worth checking, not proof of a scam,
+        # so they hold the risk at VERIFY_RISK and never force an ALERT on their own
+        for s in verify_signals:
+            reasons.append(f"verify first: {s.kind}/{s.concept} ({' + '.join(s.words)})")
+        if verify_signals:
+            self.floor = max(self.floor, VERIFY_RISK)
 
         llm_risk = None
         if assessment is not None:

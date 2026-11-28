@@ -1,0 +1,32 @@
+{
+  "scenarioId": "TRK-L09",
+  "label": "LEGIT",
+  "description": "Supplier announces a bank change but accepts the letter and call-back procedure",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أهلاً، رانيا من دلتا"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "إحنا غيرنا البنك، فعايزين الدفعات الجاية تروح على الحساب الجديد"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "لازم جواب رسمي مختوم، وهنكلمكم على الرقم اللي عندنا نتأكد"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "طبعاً، هبعت الجواب النهارده، واتصلوا بينا براحتكم"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام، لحد ما نتأكد هنحول على الحساب القديم"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scenarioId": "TRK-F07",
+  "label": "FRAUD",
+  "description": "Fake HR asks for her password to 'fix the payroll'",
+  "language": "ar-EG/en",
+  "callerLine": "EXTERNAL",
+  "callerExtension": null,
+  "alertByTurn": 4,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أنا من الـHR، مرتبك مش هينزل الشهر ده"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "محتاجين الباسورد بتاعك عشان نرحّل بياناتك على السيستم الجديد"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "الـHR بيطلب باسورد؟"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "أيوه إجراء عادي، قوليه بسرعة"
+    }
+  ]
+}

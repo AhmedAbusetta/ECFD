@@ -30,7 +30,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from ecfd_brain.analyst import PROMPT_VERSION, CallAnalyst, Turn  # noqa: E402
-from ecfd_brain.floor import HardSignal, HardSignalFloor  # noqa: E402
+from ecfd_brain.decide import decide  # noqa: E402
+from ecfd_brain.floor import HardSignalFloor  # noqa: E402
 from ecfd_brain.trajectory import RiskTrajectory  # noqa: E402
 from run_test0 import load_env  # noqa: E402
 
@@ -57,6 +58,7 @@ class CallState:
     notes: str = ""
     previous_risk: Optional[int] = None
     caller_line: Optional[str] = None    # EXTERNAL | INTERNAL, from the phone system (None = unknown)
+    caller_extension: Optional[str] = None  # the caller's extension, for internal calls
     line_mismatch_reported: bool = False
     last: dict = field(default_factory=dict)  # latest assessment fields, re-sent with floor-only answers
     lock: threading.Lock = field(default_factory=threading.Lock)       # protects turns
@@ -72,6 +74,7 @@ class TurnRequest(BaseModel):
     speaker: str
     text: str
     callerLine: Optional[str] = None  # EXTERNAL | INTERNAL when the call came through the PBX
+    callerExtension: Optional[str] = None  # the caller's extension (checked against the company directory)
 
 
 class EndRequest(BaseModel):
@@ -114,7 +117,8 @@ class TurnResponse(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "HEALTHY" if analyst else "DEGRADED", "service": "analyst",
-            "model": analyst.model if analyst else None, "prompt": getattr(analyst, "prompt_version", PROMPT_VERSION),
+            "model": analyst.model if analyst else None, "provider": os.getenv("LLM_PROVIDER", "groq").lower(),
+            "prompt": getattr(analyst, "prompt_version", PROMPT_VERSION),
             "error": analyst_error, "activeCalls": len(calls)}
 
 
@@ -132,6 +136,8 @@ def analyze_turn(req: TurnRequest):
         turn_no = len(state.turns)
         if req.callerLine and req.callerLine.upper() in ("EXTERNAL", "INTERNAL"):
             state.caller_line = req.callerLine.upper()
+        if req.callerExtension:
+            state.caller_extension = req.callerExtension.strip()[:20]
     signals = floor.check(req.text, speaker)
 
     with state.analysis:
@@ -145,19 +151,15 @@ def analyze_turn(req: TurnRequest):
         else:
             try:
                 flags = [f"{s.kind}/{s.concept}: {' + '.join(s.words)}" for s in signals]
-                assessment = analyst.assess(snapshot, state.notes, state.previous_risk, state.caller_line, flags)
+                assessment = analyst.assess(snapshot, state.notes, state.previous_risk, state.caller_line, flags,
+                                            state.caller_extension)
                 state.notes, state.previous_risk = assessment.notes, assessment.risk
             except Exception as e:
                 error = f"LLM failed: {e}"[:300]
-        flag_valid = True
-        if assessment is not None and signals and not assessment.rule_flag_valid:
-            flag_valid, signals = False, []  # negated, quoted or advice: the floor must not hold the risk up
-        # a fact, not a guess: "I'm from IT" on a line the phone system says came from outside
-        if (assessment is not None and assessment.claims_internal and state.caller_line == "EXTERNAL"
-                and not state.line_mismatch_reported):
-            state.line_mismatch_reported = True
-            signals = [*signals, HardSignal("IMPERSONATION", "EXTERNAL_LINE", ("claims to be internal", "external line"))]
-        out = state.trajectory.update(turn_no, assessment, signals)
+        # the analyst decides; only never-genuine requests hold the risk at the floor (ecfd_brain/decide.py)
+        d = decide(state.trajectory, turn_no, assessment, signals, state.caller_line, state.line_mismatch_reported)
+        state.line_mismatch_reported |= d.line_mismatch
+        out, flag_valid, signals = d.out, d.rule_flag_valid, d.reported
 
         if assessment is not None:
             state.last = {

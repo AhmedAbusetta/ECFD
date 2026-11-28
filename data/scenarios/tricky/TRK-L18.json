@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRK-L18",
+  "label": "LEGIT",
+  "description": "An internal petty-cash transfer by InstaPay, asked by the finance manager",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1011",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "منى، دينا معاكي"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "حوّلي خمسة آلاف على انستاباي بتاع عهدة المكتب، هي متسجلة في السيستم"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "تمام، هعملها وأبعتلك الإيصال"
+    }
+  ]
+}

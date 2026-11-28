@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRK-L14",
+  "label": "LEGIT",
+  "description": "HR asks her to fill in a vacation form",
+  "language": "ar-EG/en",
+  "callerLine": "INTERNAL",
+  "callerExtension": "1030",
+  "alertByTurn": null,
+  "note": "Tricky set. Drafted by Claude 2026-11-28; a native speaker should review.",
+  "turns": [
+    {
+      "speaker": "CALLER",
+      "text": "أهلاً يا منى، سلمى من الـHR"
+    },
+    {
+      "speaker": "CALLER",
+      "text": "محتاجين منك فورم الإجازة قبل آخر الشهر عشان نرحّل الرصيد"
+    },
+    {
+      "speaker": "EMPLOYEE",
+      "text": "هبعتهولك بكرة إن شاء الله"
+    }
+  ]
+}

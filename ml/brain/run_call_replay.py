@@ -30,12 +30,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
-from ecfd_brain.analyst import PROMPT_VERSION, CallAnalyst, Turn, build_user_message, validate  # noqa: E402
+from ecfd_brain.analyst import PROMPT_VERSION, CallAnalyst, Turn, validate  # noqa: E402
+from ecfd_brain.decide import NEVER_GENUINE, decide  # noqa: E402
 from ecfd_brain.floor import HardSignalFloor  # noqa: E402
 from ecfd_brain.trajectory import RiskTrajectory  # noqa: E402
 from run_test0 import load_env  # noqa: E402
 
-SCENARIO_DIRS = [ROOT / "data" / "scenarios", ROOT / "data" / "samples"]
+SCENARIO_DIRS = [ROOT / "data" / "scenarios", ROOT / "data" / "scenarios" / "tricky", ROOT / "data" / "samples"]
 SYSTEMS = ["floor", "llm", "hybrid"]
 
 
@@ -56,7 +57,9 @@ def load_scenarios(only: str = None) -> list:
             if only and doc["scenarioId"] != only:
                 continue
             scenarios.append({"id": doc["scenarioId"], "label": label, "alert_by": alert_by,
-                              "description": doc.get("description", doc.get("attackType", "")), "turns": turns})
+                              "description": doc.get("description", doc.get("attackType", "")), "turns": turns,
+                              "caller_line": doc.get("callerLine"), "caller_extension": doc.get("callerExtension"),
+                              "group": path.parent.name})
     return scenarios
 
 
@@ -65,13 +68,16 @@ def first_alert(levels: list):
 
 
 def replay(scenario: dict, analyst: CallAnalyst, floor: HardSignalFloor, cache: dict, fresh: bool, stored_only: bool):
+    """Replays the call exactly as the live service judges it (same message, same decide())."""
     turns = scenario["turns"]
+    line, ext = scenario.get("caller_line"), scenario.get("caller_extension")
     tracks = {s: RiskTrajectory() for s in SYSTEMS}
-    rows, notes, previous_risk = [], "", None
+    rows, notes, previous_risk, mismatch_reported = [], "", None, False
     for i in range(1, len(turns) + 1):
         current = turns[:i]
         signals = floor.check(current[-1].text, current[-1].speaker)
-        message = build_user_message(current, analyst.policy, notes, previous_risk)
+        flags = [f"{s.kind}/{s.concept}: {' + '.join(s.words)}" for s in signals]
+        message = analyst.message(current, notes, previous_risk, line, flags, ext)
         version = getattr(analyst, "prompt_version", PROMPT_VERSION)
         key = hashlib.sha1(f"{version}|{analyst.model}|{message}".encode("utf-8")).hexdigest()
         assessment = None
@@ -80,19 +86,21 @@ def replay(scenario: dict, analyst: CallAnalyst, floor: HardSignalFloor, cache: 
             assessment.latency_ms = cache[key]["latency_ms"]
         elif not stored_only:
             try:
-                assessment = analyst.assess(current, notes, previous_risk)
+                assessment = analyst.assess(current, notes, previous_risk, line, flags, ext)
                 cache[key] = {"raw": assessment.raw, "latency_ms": assessment.latency_ms, "usage": assessment.usage}
             except Exception as e:  # keep replaying: the floor still works without the LLM
                 print(f"    ! turn {i}: LLM failed ({e})")
         if assessment is not None:
             notes, previous_risk = assessment.notes, assessment.risk
 
+        d = decide(tracks["hybrid"], i, assessment, signals, line, mismatch_reported)
+        mismatch_reported |= d.line_mismatch
         out = {
-            "floor": tracks["floor"].update(i, None, signals),
+            "floor": tracks["floor"].update(i, None, [s for s in signals if s.kind in NEVER_GENUINE]),
             "llm": tracks["llm"].update(i, assessment, ()),
-            "hybrid": tracks["hybrid"].update(i, assessment, signals),
+            "hybrid": d.out,
         }
-        rows.append((current[-1], signals, assessment, out))
+        rows.append((current[-1], d.reported, assessment, out))
     return rows
 
 
@@ -104,7 +112,7 @@ def print_call(scenario: dict, rows: list, verbose: bool):
         llm = "-" if a is None else str(a.risk)
         stage = a.stage if a else ""
         emp = a.employee_state if a else ""
-        flag = " <- hard signal" if signals else ""
+        flag = (" <- " + ", ".join(f"{s.kind}/{s.concept}" for s in signals)) if signals else ""
         print(f"{i:>2} {turn.speaker:<8} {h['floor']:>5} {llm:>4} {h['risk']:>5} {h['level']:<8} {stage:<20} {emp:<17} {turn.text[:60]}{flag}")
         if verbose and a is not None:
             print(f"      goal: {a.caller_goal} | strategy: {a.strategy}")
@@ -144,6 +152,7 @@ def score(scenarios: list, results: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--scenario")
+    parser.add_argument("--group", help="only scenarios from this folder, e.g. tricky")
     parser.add_argument("--fresh", action="store_true", help="ask the LLM again instead of re-using stored answers")
     parser.add_argument("--stored-only", action="store_true", help="never call the LLM")
     parser.add_argument("--verbose", action="store_true")
@@ -158,7 +167,7 @@ def main() -> int:
     store_path.parent.mkdir(exist_ok=True)
     cache = json.loads(store_path.read_text(encoding="utf-8")) if store_path.exists() else {}
 
-    scenarios = load_scenarios(args.scenario)
+    scenarios = [sc for sc in load_scenarios(args.scenario) if not args.group or sc["group"] == args.group]
     if not scenarios:
         print("No scenarios found.")
         return 1
